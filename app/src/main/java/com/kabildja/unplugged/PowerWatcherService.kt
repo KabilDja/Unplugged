@@ -11,13 +11,14 @@ import android.os.IBinder
 import android.os.SystemClock
 
 /**
- * Foreground service that runs `getevent -l` as root and counts KEY_POWER
- * presses. Three presses within WINDOW_MS toggle the bypass.
+ * Foreground service that runs `getevent -l` as root and watches for volume up
+ * and volume down being pressed together (both DOWN within WINDOW_MS). That
+ * toggles the bypass. Works with the screen off.
  */
 class PowerWatcherService : Service() {
     companion object {
-        const val WINDOW_MS = 1200L
-        const val PRESSES = 3
+        const val WINDOW_MS = 300L
+        const val COOLDOWN_MS = 1000L
         private const val CHANNEL = "watcher"
         private const val NOTIF_ID = 1
 
@@ -39,12 +40,12 @@ class PowerWatcherService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(
-            NotificationChannel(CHANNEL, "Power button watcher", NotificationManager.IMPORTANCE_MIN)
+            NotificationChannel(CHANNEL, "Volume button shortcut", NotificationManager.IMPORTANCE_MIN)
         )
         val n = Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_bypass)
             .setContentTitle(getString(R.string.app_name))
-            .setContentText("Triple-press power to toggle bypass")
+            .setContentText("Press volume up + down together to toggle bypass")
             .setOngoing(true)
             .build()
         if (android.os.Build.VERSION.SDK_INT >= 34) {
@@ -60,7 +61,9 @@ class PowerWatcherService : Service() {
     }
 
     private fun watchLoop() {
-        val times = ArrayDeque<Long>()
+        var upAt = 0L
+        var downAt = 0L
+        var lastToggle = 0L
         while (running) {
             try {
                 val p = ProcessBuilder("su", "-c", "getevent -l").redirectErrorStream(true).start()
@@ -68,12 +71,18 @@ class PowerWatcherService : Service() {
                 p.inputStream.bufferedReader().useLines { lines ->
                     for (line in lines) {
                         if (!running) break
-                        if (!line.contains("KEY_POWER") || !line.contains("DOWN")) continue
+                        if (!line.contains("DOWN")) continue
                         val now = SystemClock.elapsedRealtime()
-                        times.addLast(now)
-                        while (times.isNotEmpty() && now - times.first() > WINDOW_MS) times.removeFirst()
-                        if (times.size >= PRESSES) {
-                            times.clear()
+                        if (line.contains("KEY_VOLUMEUP")) upAt = now
+                        else if (line.contains("KEY_VOLUMEDOWN")) downAt = now
+                        else continue
+                        if (upAt != 0L && downAt != 0L &&
+                            Math.abs(upAt - downAt) <= WINDOW_MS &&
+                            now - lastToggle > COOLDOWN_MS
+                        ) {
+                            lastToggle = now
+                            upAt = 0L
+                            downAt = 0L
                             try { Bypass.toggle() } catch (_: Throwable) {}
                         }
                     }
