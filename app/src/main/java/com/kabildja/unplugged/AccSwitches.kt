@@ -7,9 +7,10 @@ package com.kabildja.unplugged
  *
  * Each row is: path (may contain * ? globs; relative paths are under
  * /sys/class/power_supply/), value that lets the battery charge, value that
- * stops charging. Only ACC's single-file switches are used here. Its
- * multi-file combinations and its experimental, troublesome and deprecated
- * lists are not included (7 combination rows skipped).
+ * stops charging. ROWS are single-file switches. COMBOS are ACC's multi-file
+ * combinations: every step is written in order. A value that is a path (for
+ * example battery/capacity) means "the current contents of that file". ACC's
+ * experimental, troublesome and deprecated lists are not included.
  */
 object AccSwitches {
     val ROWS: List<Triple<String, String, String>> = listOf(
@@ -59,5 +60,37 @@ object AccSwitches {
         Triple("/proc/mtk_battery_cmd/current_cmd", "0::0", "0::1"),
         Triple("/sys/class/qcom-battery/batt_protect_en", "0", "1"),
         Triple("/sys/class/qcom-battery/night_charging", "0", "1"),
+    )
+
+    val COMBOS: List<List<Triple<String, String, String>>> = listOf(
+        listOf(
+            Triple("battery/charging_enabled", "0", "0"),
+            Triple("battery/op_disable_charge", "0", "1"),
+            Triple("battery/charging_enabled", "1", "1"),
+        ),
+        listOf(
+            Triple("battery/input_suspend", "0", "1"),
+            Triple("/proc/mtk_battery_cmd/en_power_path", "1", "1"),
+        ),
+        listOf(
+            Triple("/proc/driver/charger_limit_enable", "0", "1"),
+            Triple("/proc/driver/charger_limit", "100", "battery/capacity"),
+        ),
+        listOf(
+            Triple("/proc/driver/charger_limit_enable", "0", "1"),
+            Triple("/proc/driver/charger_limit", "100", "5"),
+        ),
+        listOf(
+            Triple("/proc/mtk_battery_cmd/current_cmd", "0::0", "0::1"),
+            Triple("/proc/mtk_battery_cmd/en_power_path", "1", "0"),
+        ),
+        listOf(
+            Triple("/sys/module/lge_battery/parameters/charge_stop_level", "100", "battery/capacity"),
+            Triple("battery/input_suspend", "0", "0"),
+        ),
+        listOf(
+            Triple("/sys/module/lge_battery/parameters/charge_stop_level", "100", "5"),
+            Triple("battery/input_suspend", "0", "0"),
+        ),
     )
 }
