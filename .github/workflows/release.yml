@@ -20,12 +20,13 @@ jobs:
         with:
           gradle-version: 8.7
       - name: Decode keystore
-        run: echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/unplugged.keystore"
+        run: echo "${{ secrets.KEYSTORE }}" | base64 -d > "$RUNNER_TEMP/unplugged.keystore"
       - name: Build APK
         env:
           KEYSTORE_FILE: ${{ runner.temp }}/unplugged.keystore
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           VERSION_NAME: ${{ github.ref_name }}
           VERSION_CODE: ${{ github.run_number }}
         run: gradle --no-daemon assembleRelease
