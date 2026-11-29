@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Unplugged" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">@color/mint</item>
+        <item name="colorOnPrimary">#06281C</item>
+        <item name="colorPrimaryContainer">@color/mint_container</item>
+        <item name="colorOnPrimaryContainer">@color/mint</item>
+        <item name="colorSurface">@color/bg</item>
+        <item name="colorOnSurface">#FFFFFF</item>
+        <item name="android:colorBackground">@color/bg</item>
+        <item name="android:statusBarColor">@color/bg</item>
+        <item name="android:navigationBarColor">@color/bg</item>
+        <item name="android:windowBackground">@color/bg</item>
+    </style>
+</resources>
