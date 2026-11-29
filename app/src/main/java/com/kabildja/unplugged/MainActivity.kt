@@ -56,7 +56,7 @@ class MainActivity : AppCompatActivity() {
                     .setTitle("Hide app icon?")
                     .setMessage(
                         "The icon disappears from the home screen and app drawer. " +
-                        "The tile and the power-button watcher keep working.\n\n" +
+                        "The tile and the volume-button shortcut keep working.\n\n" +
                         "To open the app again:\n" +
                         "- Long-press the Unplugged tile in Quick Settings, or\n" +
                         "- Run as root:\n" +

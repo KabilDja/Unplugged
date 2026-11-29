@@ -56,7 +56,7 @@
             android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Root watcher that counts power button presses to toggle charging bypass" />
+                android:value="Root watcher that detects volume up and down pressed together to toggle charging bypass" />
         </service>
 
         <receiver
