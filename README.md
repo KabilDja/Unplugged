@@ -8,5 +8,7 @@ Personal Android app (Samsung, rooted) that toggles charging bypass.
 ## Requirements
 
 - Samsung phone on One UI
-- USB PD charger with PPS
-- Root
+- USB PD charger, 25W or higher, with PPS
+- Battery at 20% or above
+- Fast charging enabled
+- Root (KernelSU or Magisk), needed for the tile and the power-button watcher
