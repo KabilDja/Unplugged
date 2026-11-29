@@ -1,4 +1,4 @@
-package com.kabildja.bypass
+package com.kabildja.unplugged
 
 import android.content.BroadcastReceiver
 import android.content.Context

@@ -1,4 +1,4 @@
-# Bypass Toggle
+# Unplugged
 
 Personal Android app (Samsung, rooted) that toggles charging bypass via `settings put system pass_through 0|1`.
 

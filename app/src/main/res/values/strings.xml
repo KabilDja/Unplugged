@@ -1,6 +1,6 @@
 <resources>
     <!-- Change the app name here. Shown on the launcher icon. -->
-    <string name="app_name">Bypass Toggle</string>
+    <string name="app_name">Unplugged</string>
     <!-- Label of the Quick Settings tile. -->
     <string name="tile_label">Bypass</string>
 </resources>

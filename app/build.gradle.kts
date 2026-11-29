@@ -4,11 +4,11 @@ plugins {
 }
 
 android {
-    namespace = "com.kabildja.bypass"
+    namespace = "com.kabildja.unplugged"
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "com.kabildja.bypass"
+        applicationId = "com.kabildja.unplugged"
         minSdk = 26
         targetSdk = 34
         versionCode = (System.getenv("VERSION_CODE") ?: "1").toInt()

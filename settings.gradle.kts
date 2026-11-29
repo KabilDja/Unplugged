@@ -4,5 +4,5 @@ pluginManagement {
 dependencyResolutionManagement {
     repositories { google(); mavenCentral(); maven("https://jitpack.io") }
 }
-rootProject.name = "bypass-toggle"
+rootProject.name = "unplugged"
 include(":app")
