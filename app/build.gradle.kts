@@ -15,21 +15,23 @@ android {
         versionName = System.getenv("VERSION_NAME") ?: "0.1.0"
     }
 
-    signingConfigs {
-        // Debug keystore committed to the repo so every build is signed with the
-        // same key and APKs upgrade in place. Real release signing comes later.
-        create("shared") {
-            storeFile = rootProject.file("debug.keystore")
-            storePassword = "android"
-            keyAlias = "androiddebugkey"
-            keyPassword = "android"
+    // Release signing comes from environment variables (set from GitHub Actions
+    // secrets in CI). Without them the build is simply left unsigned.
+    val keystorePath = System.getenv("KEYSTORE_FILE")
+    if (keystorePath != null) {
+        signingConfigs {
+            create("release") {
+                storeFile = file(keystorePath)
+                storePassword = System.getenv("KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("KEY_ALIAS")
+                keyPassword = System.getenv("KEYSTORE_PASSWORD")
+            }
         }
     }
 
     buildTypes {
-        debug { signingConfig = signingConfigs.getByName("shared") }
         release {
-            signingConfig = signingConfigs.getByName("shared")
+            if (keystorePath != null) signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = false
         }
     }
