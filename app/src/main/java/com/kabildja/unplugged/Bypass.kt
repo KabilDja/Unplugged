@@ -8,8 +8,8 @@ import com.topjohnwu.superuser.Shell
 
 /**
  * Flips the "stop charging, run from the charger" switch through a root shell.
- * Samsung uses the pass_through setting. Other phones use a known kernel
- * control file, found by [detect].
+ * Samsung uses the pass_through setting. Other phones use a kernel control
+ * file from ACC's switch list (see NOTICE), found by [detect].
  */
 object Bypass {
     private const val KEY = "pass_through"
@@ -18,18 +18,8 @@ object Bypass {
     /** A kernel control file: [normal] lets the battery charge, [bypass] stops it. */
     data class Switch(val path: String, val normal: String, val bypass: String)
 
-    /** Known switches, most common first. Unverified on most phones: this is a test list. */
-    val KNOWN = listOf(
-        Switch("/sys/class/power_supply/battery/charge_behaviour", "auto", "inhibit-charge"),
-        Switch("/sys/class/power_supply/battery/input_suspend", "0", "1"),
-        Switch("/sys/class/power_supply/battery/charging_enabled", "1", "0"),
-        Switch("/sys/class/power_supply/battery/battery_charging_enabled", "1", "0"),
-        Switch("/sys/class/power_supply/battery/batt_slate_mode", "0", "1"),
-        Switch("/sys/class/power_supply/battery/mmi_charging_enable", "1", "0"),
-        Switch("/sys/class/qcom-battery/input_suspend", "0", "1"),
-        Switch("/sys/devices/platform/google,charger/charge_disable", "0", "1"),
-        Switch("/sys/devices/platform/mt-battery/disable_charger", "0", "1"),
-    )
+    /** Layer 1: the standard Linux node. */
+    private val STANDARD = Switch("/sys/class/power_supply/battery/charge_behaviour", "auto", "inhibit-charge")
 
     private fun prefs() = App.ctx.getSharedPreferences("bypass", Context.MODE_PRIVATE)
 
@@ -92,18 +82,35 @@ object Bypass {
     /** Layer 2: exact phone models (android.os.Build.DEVICE) mapped to their switch. Add verified phones here. */
     private val BY_DEVICE: Map<String, Switch> = emptyMap()
 
-    /** Layer 2 fallback: vendor or chipset hints, tried first and verified before use. */
-    private fun hints(): List<Switch> {
+    /** Layer 2 fallback: vendor or chipset hints, matched against ACC's list and verified before use. */
+    private fun hintPatterns(): List<String> {
         val maker = android.os.Build.MANUFACTURER.lowercase()
         val hw = android.os.Build.HARDWARE.lowercase()
+        val out = mutableListOf<String>()
+        if (maker == "google") out += "google,charger"
+        if (hw.startsWith("mt")) out += listOf("mt-battery", "mtk_battery_cmd")
+        if (maker == "oneplus" || maker == "oppo" || maker == "realme") out += "oplus"
+        if (hw == "qcom" || hw.startsWith("sm") || hw.startsWith("sdm")) out += "qcom-battery"
+        if (maker == "asus") out += "asuslib"
+        if (maker == "lge") out += "lge"
+        return out
+    }
+
+    private fun resolve(pattern: String): List<String> {
+        val full = if (pattern.startsWith("/")) pattern else "/sys/class/power_supply/$pattern"
+        return Shell.cmd("ls -d $full 2>/dev/null").exec().out.map { it.trim() }.filter { it.startsWith("/") }
+    }
+
+    /** ACC's list expanded to real files on this phone, in ACC's order. */
+    private fun accSwitches(): List<Switch> {
+        val skipChargerEnable = android.os.Build.HARDWARE.lowercase() == "mt6795"
+        val seen = mutableSetOf<String>()
         val out = mutableListOf<Switch>()
-        BY_DEVICE[android.os.Build.DEVICE]?.let { out += it }
-        fun named(p: String) = KNOWN.filter { it.path.contains(p) }
-        if (maker == "google") out += named("google,charger")
-        if (maker == "motorola") out += named("mmi_charging")
-        if (hw.startsWith("mt")) out += named("mt-battery")
-        if (hw == "qcom" || hw.startsWith("sm") || hw.startsWith("sdm")) out += named("qcom-battery") + named("input_suspend")
-        return out.distinct()
+        for ((p, normal, bypass) in AccSwitches.ROWS) {
+            if (skipChargerEnable && p.contains("ChargerEnable")) continue
+            for (path in resolve(p)) if (seen.add(path)) out += Switch(path, normal, bypass)
+        }
+        return out
     }
 
     private fun usable(sw: Switch) = Shell.cmd("[ -w ${sw.path} ]").exec().isSuccess
@@ -141,24 +148,26 @@ object Bypass {
             return "Samsung phone: using pass_through."
         }
         // Layer 1
-        val std = KNOWN[0]
+        val std = STANDARD
         if (usable(std) && readFile(std.path)?.contains("inhibit-charge") == true) {
             return save(std, "standard node")
         }
         if (!plugged()) return "Plug in the charger, then try again."
+        val all = accSwitches().filter { usable(it) }
+        if (all.isEmpty()) return "No known charging switch found on this phone."
         // Layer 2
         val tried = mutableSetOf<Switch>()
-        for (sw in hints().filter { usable(it) }) {
+        val hints = BY_DEVICE[android.os.Build.DEVICE]?.let { listOf(it) }.orEmpty() +
+            all.filter { sw -> hintPatterns().any { sw.path.contains(it) } }
+        for (sw in hints.distinct()) {
             tried += sw
             if (works(sw)) return save(sw, "model lookup")
         }
         // Layer 3
-        val rest = KNOWN.filter { it !in tried && usable(it) }
-        for (sw in rest) {
+        for (sw in all.filter { it !in tried }) {
             tried += sw
             if (works(sw)) return save(sw, "probe")
         }
-        return if (tried.isEmpty()) "No known charging switch found on this phone."
-        else "Tried ${tried.size} switch(es), none stopped charging. This phone isn't supported yet."
+        return "Tried ${tried.size} switch(es), none stopped charging. This phone isn't supported yet."
     }
 }

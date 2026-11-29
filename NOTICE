@@ -1,0 +1,8 @@
+Unplugged uses data from other open-source projects.
+
+ACC (Advanced Charging Controller) by VR-25
+https://github.com/VR-25/acc
+License: GNU General Public License v3.0
+Used: the list of kernel charging-switch files and their on/off values, from
+install/ctrl-files.sh (commit 908a5a4, June 2025), in
+app/src/main/java/com/kabildja/unplugged/AccSwitches.kt.

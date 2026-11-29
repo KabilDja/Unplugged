@@ -12,3 +12,7 @@ Personal Android app (Samsung, rooted) that toggles charging bypass.
 - Battery at 20% or above
 - Fast charging enabled
 - Root (KernelSU or Magisk), needed for the tile and the volume-button shortcut
+
+## Credits
+
+The list of charging switches used on non-Samsung phones comes from [ACC](https://github.com/VR-25/acc) by VR-25 (GPL-3.0). See NOTICE.
