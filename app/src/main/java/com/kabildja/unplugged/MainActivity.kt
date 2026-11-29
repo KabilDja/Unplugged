@@ -19,6 +19,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var stateSub: TextView
     private lateinit var rootText: TextView
     private lateinit var toggleButton: Button
+    private lateinit var methodText: TextView
+    private lateinit var detectButton: Button
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -29,6 +31,21 @@ class MainActivity : AppCompatActivity() {
         stateSub = findViewById(R.id.stateSub)
         rootText = findViewById(R.id.rootText)
         toggleButton = findViewById(R.id.toggleButton)
+        methodText = findViewById(R.id.methodText)
+        detectButton = findViewById(R.id.detectButton)
+        detectButton.setOnClickListener {
+            detectButton.isEnabled = false
+            detectButton.text = "Testing... keep the charger plugged in"
+            Thread {
+                val msg = try { Bypass.detect() } catch (e: Throwable) { "Detection failed: ${e.message}" }
+                runOnUiThread {
+                    detectButton.text = "Detect my phone"
+                    detectButton.isEnabled = true
+                    android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_LONG).show()
+                }
+                refresh()
+            }.start()
+        }
 
         toggleButton.setOnClickListener {
             toggleButton.isEnabled = false
@@ -97,13 +114,25 @@ class MainActivity : AppCompatActivity() {
     private fun refresh() {
         val root = try { Shell.getShell().isRoot } catch (_: Throwable) { false }
         val on = if (root) try { Bypass.isOn() } catch (_: Throwable) { false } else false
+        val supported = Bypass.isSupported()
         runOnUiThread {
+            methodText.text = "Method: " + Bypass.method()
+            detectButton.visibility = if (root && !supported) android.view.View.VISIBLE else android.view.View.GONE
             if (!root) {
                 stateText.text = "—"
                 stateText.setTextColor(getColor(R.color.off))
                 stateSub.text = "Root access is needed"
                 rootText.text = "Root: not granted. Allow it in KernelSU / Magisk when asked."
                 rootText.setTextColor(getColor(R.color.warn))
+                toggleButton.isEnabled = false
+                return@runOnUiThread
+            }
+            if (!supported) {
+                stateText.text = "—"
+                stateText.setTextColor(getColor(R.color.off))
+                stateSub.text = "Tap Detect my phone (charger plugged in)"
+                rootText.text = "Root: granted"
+                rootText.setTextColor(getColor(R.color.text_secondary))
                 toggleButton.isEnabled = false
                 return@runOnUiThread
             }
