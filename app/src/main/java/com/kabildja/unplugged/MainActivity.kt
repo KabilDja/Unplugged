@@ -2,7 +2,10 @@ package com.kabildja.unplugged
 
 import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
+import android.content.ComponentName
 import android.content.Context
+import android.content.pm.PackageManager
 import android.os.Bundle
 import android.view.Gravity
 import android.widget.Button
@@ -52,6 +55,44 @@ class MainActivity : Activity() {
             }
         }
         root.addView(sw)
+
+        val alias = ComponentName(this, "$packageName.Launcher")
+        val hide = Switch(this).apply {
+            text = "Hide app from launcher"
+            isChecked = packageManager.getComponentEnabledSetting(alias) ==
+                PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+            setPadding(0, 0, 0, pad)
+        }
+        fun setLauncherEnabled(enabled: Boolean) {
+            packageManager.setComponentEnabledSetting(
+                alias,
+                if (enabled) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                PackageManager.DONT_KILL_APP
+            )
+        }
+        hide.setOnCheckedChangeListener { btn, on ->
+            if (!btn.isPressed) return@setOnCheckedChangeListener
+            if (on) {
+                AlertDialog.Builder(this)
+                    .setTitle("Hide from launcher?")
+                    .setMessage(
+                        "The icon disappears from the home screen and app drawer. " +
+                        "The tile and the power-button watcher keep working.\n\n" +
+                        "To open the app again:\n" +
+                        "- Long-press the Unplugged tile in Quick Settings, or\n" +
+                        "- Run as root:\n" +
+                        "pm enable $packageName/$packageName.Launcher"
+                    )
+                    .setPositiveButton("Hide") { _, _ -> setLauncherEnabled(false) }
+                    .setNegativeButton("Cancel") { _, _ -> hide.isChecked = false }
+                    .setOnCancelListener { hide.isChecked = false }
+                    .show()
+            } else {
+                setLauncherEnabled(true)
+            }
+        }
+        root.addView(hide)
 
         val gap = TextView(this).apply { gravity = Gravity.START }
         root.addView(gap)
