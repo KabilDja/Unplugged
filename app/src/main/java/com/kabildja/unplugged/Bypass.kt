@@ -89,35 +89,76 @@ object Bypass {
         return s == "charging" || s == "full"
     }
 
+    /** Layer 2: exact phone models (android.os.Build.DEVICE) mapped to their switch. Add verified phones here. */
+    private val BY_DEVICE: Map<String, Switch> = emptyMap()
+
+    /** Layer 2 fallback: vendor or chipset hints, tried first and verified before use. */
+    private fun hints(): List<Switch> {
+        val maker = android.os.Build.MANUFACTURER.lowercase()
+        val hw = android.os.Build.HARDWARE.lowercase()
+        val out = mutableListOf<Switch>()
+        BY_DEVICE[android.os.Build.DEVICE]?.let { out += it }
+        fun named(p: String) = KNOWN.filter { it.path.contains(p) }
+        if (maker == "google") out += named("google,charger")
+        if (maker == "motorola") out += named("mmi_charging")
+        if (hw.startsWith("mt")) out += named("mt-battery")
+        if (hw == "qcom" || hw.startsWith("sm") || hw.startsWith("sdm")) out += named("qcom-battery") + named("input_suspend")
+        return out.distinct()
+    }
+
+    private fun usable(sw: Switch) = Shell.cmd("[ -w ${sw.path} ]").exec().isSuccess
+
+    /** Writes bypass, checks that charging really stops, restores. Needs the charger plugged in. */
+    private fun works(sw: Switch): Boolean {
+        val before = readFile(sw.path)
+        Shell.cmd("echo ${sw.bypass} > ${sw.path}").exec()
+        Thread.sleep(3000)
+        val stopped = !charging()
+        Shell.cmd("echo ${sw.normal} > ${sw.path}").exec()
+        if (before != null && before != sw.normal && before != sw.bypass) {
+            Shell.cmd("echo $before > ${sw.path}").exec()
+        }
+        Thread.sleep(1500)
+        return stopped
+    }
+
+    private fun save(sw: Switch, how: String): String {
+        prefs().edit().putString("switch", "${sw.path}|${sw.normal}|${sw.bypass}").apply()
+        return "Found it ($how): ${sw.path.removePrefix("/sys/")}"
+    }
+
     /**
-     * Blocking, takes up to ~30 s. Needs the charger plugged in. Tries each known
-     * switch that exists, checks that charging really stops, then restores it.
+     * Blocking, up to ~30 s. Three layers:
+     * 1. the standard Linux charge_behaviour node, accepted without a test,
+     * 2. a per-model / vendor lookup, verified with the charger plugged in,
+     * 3. probing every known switch that exists.
      * Returns a message for the user and saves the winner.
      */
     fun detect(): String {
-        if (Shell.getShell().isRoot.not()) return "Root is needed first."
+        if (!Shell.getShell().isRoot) return "Root is needed first."
         if (isSamsung()) {
             prefs().edit().remove("switch").apply()
             return "Samsung phone: using pass_through."
         }
-        if (!plugged()) return "Plug in the charger, then try again."
-        val existing = KNOWN.filter { Shell.cmd("[ -w ${it.path} ]").exec().isSuccess }
-        if (existing.isEmpty()) return "No known charging switch found on this phone."
-        for (sw in existing) {
-            val before = readFile(sw.path)
-            Shell.cmd("echo ${sw.bypass} > ${sw.path}").exec()
-            Thread.sleep(3000)
-            val stopped = !charging()
-            Shell.cmd("echo ${sw.normal} > ${sw.path}").exec()
-            if (before != null && before != sw.normal && before != sw.bypass) {
-                Shell.cmd("echo $before > ${sw.path}").exec()
-            }
-            Thread.sleep(1500)
-            if (stopped) {
-                prefs().edit().putString("switch", "${sw.path}|${sw.normal}|${sw.bypass}").apply()
-                return "Found it: ${sw.path.removePrefix("/sys/")}"
-            }
+        // Layer 1
+        val std = KNOWN[0]
+        if (usable(std) && readFile(std.path)?.contains("inhibit-charge") == true) {
+            return save(std, "standard node")
         }
-        return "Tried ${existing.size} switch(es), none stopped charging. This phone isn't supported yet."
+        if (!plugged()) return "Plug in the charger, then try again."
+        // Layer 2
+        val tried = mutableSetOf<Switch>()
+        for (sw in hints().filter { usable(it) }) {
+            tried += sw
+            if (works(sw)) return save(sw, "model lookup")
+        }
+        // Layer 3
+        val rest = KNOWN.filter { it !in tried && usable(it) }
+        for (sw in rest) {
+            tried += sw
+            if (works(sw)) return save(sw, "probe")
+        }
+        return if (tried.isEmpty()) "No known charging switch found on this phone."
+        else "Tried ${tried.size} switch(es), none stopped charging. This phone isn't supported yet."
     }
 }
